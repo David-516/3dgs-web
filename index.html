@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Three.js Gaussian Splat</title>
+  <style>
+    html, body, #app { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+
+    /* ===== 控制面板：玻璃拟态 + 左对齐 ===== */
+    #ui {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 268px;
+      padding: 14px;
+      box-sizing: border-box;
+      color: #e8eefc;
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: rgba(16, 20, 32, 0.78);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    #ui .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #ui label.tag {
+      flex: none;
+      width: 34px;
+      color: #b9c6df;
+      font-size: 12px;
+    }
+
+    #ui .val {
+      flex: none;
+      min-width: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      font: 12px/1 ui-monospace, monospace;
+      color: #8fb6ff;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 可输入的度数值 */
+    #ui .val .num {
+      width: 32px;
+      padding: 2px 2px;
+      text-align: right;
+      font: inherit;
+      color: inherit;
+      background: rgba(143, 182, 255, 0.08);
+      border: 1px solid transparent;
+      border-radius: 5px;
+      outline: none;
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    #ui .val .num::-webkit-inner-spin-button,
+    #ui .val .num::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    #ui .val .num:hover { border-color: rgba(143, 182, 255, 0.4); }
+    #ui .val .num:focus {
+      border-color: #4f8cff;
+      background: rgba(143, 182, 255, 0.16);
+    }
+
+    #ui .status {
+      min-height: 16px;
+      font-size: 12px;
+      color: #8fe0c0;
+      word-break: break-all;
+    }
+
+    #ui .sep {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* 按钮 */
+    #ui button {
+      font: 500 12px/1 system-ui, sans-serif;
+      color: #fff;
+      cursor: pointer;
+      padding: 8px 10px;
+      border: 1px solid #4f7fd8;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #3a6fd8, #294fa8);
+      transition: filter 0.15s, transform 0.05s;
+    }
+    #ui button:hover { filter: brightness(1.18); }
+    #ui button:active { transform: translateY(1px); }
+    #ui #uploadBtn { flex: 1; text-align: left; }
+
+    /* 滑块 */
+    #ui input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      min-width: 0;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+      background: linear-gradient(90deg, #4f8cff, #8a5cff);
+    }
+    #ui input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #4f8cff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+    #ui input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #4f8cff;
+    }
+    #ui input[type="range"]:focus-visible {
+      box-shadow: 0 0 0 2px rgba(143, 182, 255, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="ui">
+      <div class="row">
+        <button id="uploadBtn">切换 .ply 模型</button>
+      </div>
+      <input id="plyInput" type="file" accept=".ply" hidden />
+      <div class="status" id="status"></div>
+
+      <div class="sep"></div>
+
+      <div class="row">
+        <label class="tag" for="rotX">X 轴</label>
+        <input id="rotX" type="range" min="-180" max="180" value="0" />
+        <span class="val"><input class="num" id="valX" type="number" min="-180" max="180" step="1" value="0" title="点击输入角度" />°</span>
+      </div>
+      <div class="row">
+        <label class="tag" for="rotY">Y 轴</label>
+        <input id="rotY" type="range" min="-180" max="180" value="0" />
+        <span class="val"><input class="num" id="valY" type="number" min="-180" max="180" step="1" value="0" title="点击输入角度" />°</span>
+      </div>
+      <div class="row">
+        <label class="tag" for="rotZ">Z 轴</label>
+        <input id="rotZ" type="range" min="-180" max="180" value="0" />
+        <span class="val"><input class="num" id="valZ" type="number" min="-180" max="180" step="1" value="0" title="点击输入角度" />°</span>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="row">
+        <label class="tag" for="spinSpeed">自转</label>
+        <input id="spinSpeed" type="range" min="0" max="5" step="0.1" value="5" />
+        <span class="val" id="spinVal">5.0</span>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
